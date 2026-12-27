@@ -1,0 +1,19 @@
+# App only, reachable on 127.0.0.1:3000 (behind a web server you already run):
+#   docker compose up -d --build
+# App plus Caddy, which gets the HTTPS certificate by itself (ports 80 and 443 must be free):
+#   docker compose --profile https up -d --build
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports: ["127.0.0.1:${APP_PORT:-3000}:3000"]
+  caddy:
+    profiles: [https]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    command: caddy reverse-proxy --from ${DOMAIN:-kviz.pcode.hu} --to app:3000
+    ports: ["80:80", "443:443"]
+    volumes: ["caddy:/data"]
+volumes:
+  caddy:
