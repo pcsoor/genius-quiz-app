@@ -95,8 +95,8 @@ test('full five game match: topics rotate, starter alternates', () => {
   }
   assert.equal(r.m.phase, 'matchEnd');
   assert.equal(r.m.winner, 1);
-  assert.equal(new Set(drawn.slice(0, 9)).size, 9);
-  assert.equal(new Set(drawn).size, 10);
+  assert.equal(drawn.length, 9);          // three topic games, none in lightning
+  assert.equal(new Set(drawn).size, 9);
   assert.equal(starters[0], starters[2]);
   assert.notEqual(starters[0], starters[1]);
 });
@@ -124,7 +124,7 @@ test('settings: defaults, limits and custom topics', () => {
   assert.equal(c.topics.find((x) => x.name === 'Sport').on, false);
   assert.deepEqual(c.topics[10], { name: 'Autók', on: true, custom: true });
 });
-test('board mode: manual topic games, lightning in the app, topics only for lightning', () => {
+test('board mode: manual topic games, lightning in the app, lightning has no topics', () => {
   const r = new Room('ABCD');
   r.host('start');
   assert.deepEqual([r.m.phase, r.m.starter, r.m.offered.length], ['manual', null, 0]);
@@ -134,9 +134,11 @@ test('board mode: manual topic games, lightning in the app, topics only for ligh
   r.host('manualWin', { team: 0 }); r.host('undo');
   assert.deepEqual([r.m.phase, r.m.games[0], r.m.starter], ['manual', 0, 1]);
   r.host('manualWin', { team: 0 }); r.host('next'); r.host('manualWin', { team: 1 }); r.host('next');
-  assert.deepEqual([r.m.phase, r.m.type, new Set(r.m.offered).size], ['draw', 'lightning', 3]);
-  const q = Room.restore(JSON.parse(JSON.stringify(r.backup())));
-  assert.deepEqual([...q.m.offered].sort(), [...r.m.offered].sort());
+  assert.deepEqual([r.m.phase, r.m.type, r.m.offered.length], ['lightning', 'lightning', 0]);
+  // a match saved by an earlier version, waiting on the old lightning intro screen
+  const old = r.backup();
+  const q = Room.restore(JSON.parse(JSON.stringify({ ...old, m: { ...old.m, phase: 'draw', offered: ['Sport'] } })));
+  assert.deepEqual([q.m.phase, q.m.offered.length], ['lightning', 0]);
 });
 test('game master chooses topics and starter; begin waits for both', () => {
   const r = new Room('ABCD');
@@ -153,7 +155,7 @@ test('game master chooses topics and starter; begin waits for both', () => {
 test('lightning-only mode with custom target and no lead rule', () => {
   const r = new Room('ABCD');
   r.addPlayer('A', 0); r.addPlayer('B', 1);
-  r.host('settings', { settings: { mode: 'lightning', lightningTarget: 2, winBy: 1, gamesToWin: 5, topicMode: 'off' } });
+  r.host('settings', { settings: { mode: 'lightning', lightningTarget: 2, winBy: 1, gamesToWin: 5 } });
   r.host('start');
   for (let g = 1; g <= 9; g++) {
     assert.deepEqual([r.m.gameNo, r.m.type, r.m.offered.length], [g, 'lightning', 0]);

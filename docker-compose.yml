@@ -12,7 +12,7 @@ services:
     image: caddy:2-alpine
     restart: unless-stopped
     depends_on: [app]
-    command: caddy reverse-proxy --from ${DOMAIN:-kviz.pcode.hu} --to app:3000
+    command: caddy reverse-proxy --from ${DOMAIN:-quiz.pcode.hu} --to app:3000
     ports: ["80:80", "443:443"]
     volumes: ["caddy:/data"]
 volumes:

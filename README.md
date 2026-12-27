@@ -13,11 +13,11 @@ One small Node server, no database, no accounts for players.
 Use the IP address on the game master's phone too, not `localhost`, so the QR code works.
 Without HTTPS, phones may dim or lock the screen during play. Hosted versions keep it awake.
 
-## Deploy to Hetzner at kviz.pcode.hu
+## Deploy to Hetzner at quiz.pcode.hu
 
 The blog on `pcode.hu` is not touched: the app uses its own subdomain.
 
-1. **DNS:** where `pcode.hu` is managed, add an A record: name `kviz`, value = the server's IPv4 address.
+1. **DNS:** where `pcode.hu` is managed, add an A record: name `quiz`, value = the server's IPv4 address.
    Add an AAAA record only if the server's IPv6 works.
 2. **Server:** any small Ubuntu server is enough. Allow inbound TCP 22, 80 and 443 in the firewall. Install Docker:
 
@@ -30,7 +30,7 @@ The blog on `pcode.hu` is not touched: the app uses its own subdomain.
        cp .env.example .env
        docker compose up -d --build
 
-4. Open https://kviz.pcode.hu. The certificate can take a minute on the first start.
+4. Open https://quiz.pcode.hu. The certificate can take a minute on the first start.
    If it doesn't load, look at `docker compose logs caddy`.
 
 For a private repository, `git clone` needs a deploy key or token.
@@ -41,10 +41,10 @@ matches are restored from the game master's phone.
 ### If the server already runs a web server
 
 Remove the `COMPOSE_PROFILES` line from `.env`, so only the app starts, on `127.0.0.1:3000`.
-Example for nginx (then run `certbot --nginx -d kviz.pcode.hu`):
+Example for nginx (then run `certbot --nginx -d quiz.pcode.hu`):
 
     server {
-        server_name kviz.pcode.hu;
+        server_name quiz.pcode.hu;
         location / {
             proxy_pass http://127.0.0.1:3000;
             proxy_http_version 1.1;
@@ -63,9 +63,9 @@ Set by the game master in the lobby and remembered on that phone for the next ga
 | Setting | Choices | Default |
 |---|---|---|
 | Game mode | Topic games on the board and lightning in the app / lightning only / everything in the app | Board + lightning |
-| Topics before a round | Random draw / game master picks / none | Random draw |
-| Number of topics | 1 to 5 | 3 |
-| Topic list | Ten standard topics on or off, plus your own (24 in total) | All ten on |
+| Topics of a topic game (app mode) | Random draw / game master picks / none | Random draw |
+| Number of topics (app mode) | 1 to 5 | 3 |
+| Topic list (app mode) | Ten standard topics on or off, plus your own (24 in total) | All ten on |
 | Games to win the match | 1 to 5 | 3 |
 | Points to win a lightning game | 1 to 30 | 7 |
 | Lead needed in lightning | 1 to 3 | 2 |
@@ -75,7 +75,7 @@ Set by the game master in the lobby and remembered on that phone for the next ga
 | Wrong lightning answer costs a point | on / off | on |
 | Tie margin | 0 to 60 ms | 20 ms |
 
-In board mode, topics are drawn only for lightning games. The board game's own cards handle the rest.
+Lightning games have no topics. In board mode the cards handle the topics too.
 
 ## How a game runs
 
@@ -85,7 +85,7 @@ In board mode, topics are drawn only for lightning games. The board game's own c
 - Topic game on the board: choose who starts, play it with the cards, then mark who won.
 - Topic game in the app: after a miss the other team may steal. A successful steal takes the turn, and
   the team that lost it picks the next topic for them. If both miss, the turn stays.
-- Lightning game: the topics are shown, the game master reads a question and opens the buzzers. First press answers.
+- Lightning game: the game master reads a question and opens the buzzers. First press answers.
 - Topics don't repeat until all of them have been used.
 - "Visszavonás" undoes the last decision, and − / + corrects the score.
 

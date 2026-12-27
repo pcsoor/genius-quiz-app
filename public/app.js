@@ -156,7 +156,6 @@ const tn = (t) => S.teamNames[t];
 const counter = () => (S.timer ? h('div', { class: 'count', 'data-count': true, role: 'timer' }) : null);
 const gameLabel = () => `${S.m.gameNo}. játszma, ${{ theme: 'témakörös', manual: 'témakörös a táblán', lightning: 'villámkérdések' }[S.m.type]}`;
 const starterText = () => (S.m.starter === null ? 'A játékmester kijelöli a kezdő csapatot' : `Kezd: ${tn(S.m.starter)}`);
-const topicsText = () => (S.m.offered.length ? `${S.m.offered.length > 1 ? 'Témák' : 'Téma'}: ${S.m.offered.join(', ')}` : null);
 const target = () => (S.m.type !== 'lightning' ? S.settings.themeTarget : S.settings.lightningTarget);
 const winsText = (n) => (n === 0 ? 'még nincs játszma' : `${n} nyert játszma`);
 const scoreStrip = () => h('div', { class: 'score' }, [0, 1].map((t) =>
@@ -231,8 +230,8 @@ function playerView() {
     body = panel(`t${mine} fill`, `Szia, ${you.name}!`, `A csapatod: ${tn(mine)}. Mindjárt kezdünk.`,
       btn(`Átülök ide: ${tn(1 - mine)}`, () => tell({ t: 'team', team: 1 - mine })));
   } else if (m.phase === 'draw') {
-    body = panel(`t${m.starter !== null && m.type === 'theme' ? m.starter : mine} closed`, gameLabel(),
-      m.type === 'theme' ? [starterText(), m.topic && `. Első téma: ${m.topic}`] : topicsText() || 'Aki előbb nyom, az válaszol.');
+    body = panel(`t${m.starter ?? mine} closed`, gameLabel(),
+      [starterText(), m.topic && `. Első téma: ${m.topic}`]);
   } else if (m.phase === 'manual') {
     body = panel(`t${m.starter ?? mine} closed`, 'Most a táblán játszotok', starterText(), counter());
   } else if (m.phase === 'theme') {
@@ -255,7 +254,7 @@ function playerView() {
         // hammering a closed buzzer blocks it briefly, so guessing the opening moment doesn't pay
         onpointerdown: (e) => { if (S.m.buzz.status === 'closed') { early = performance.now() + 500; e.preventDefault(); } else press(e); },
         onkeydown: (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) press(e); }, oncontextmenu: (e) => e.preventDefault() },
-      duck(), h('strong', {}, sent ? 'Megnyomtad' : live ? 'Nyomd!' : b.status === 'closed' ? 'Várj a kérdésre' : 'Most az ellenfél jön'), topicsText() && h('p', {}, topicsText()));
+      duck(), h('strong', {}, sent ? 'Megnyomtad' : live ? 'Nyomd!' : b.status === 'closed' ? 'Várj a kérdésre' : 'Most az ellenfél jön'));
     }
   } else {
     body = panel(`t${m.winner} fill`, m.phase === 'matchEnd' ? `A mérkőzés győztese: ${tn(m.winner)}` : `A játszma győztese: ${tn(m.winner)}`, `Játszmák: ${m.games[0]}–${m.games[1]}`);
@@ -265,9 +264,9 @@ function playerView() {
 
 // ---------- game master
 const MODES = [
-  ['board', 'Témakör a táblán, villámkör itt', 'A témakörös játszmákat kártyákkal játsszátok, itt csak a győztest jelölöd. A 3., 5. (7., 9.) játszma villámkör.'],
-  ['lightning', 'Csak villámkörök', 'Minden játszma villámkör, telefonos gombokkal.'],
-  ['app', 'Minden az alkalmazásban', 'A témakörös játszmák pontjait és témáit is itt vezeted.'],
+  ['board', 'Témakör a táblán, villámkör itt', 'A 3. és az 5. játszma villámkör.'],
+  ['lightning', 'Csak villámkörök', 'Minden játszma villámkör.'],
+  ['app', 'Minden az alkalmazásban', 'A témákat és a pontokat is a telefon kezeli.'],
 ];
 let newTopic = '';
 const setTo = (settings) => host('settings', { settings });
@@ -304,7 +303,7 @@ function hostLobby() {
   const count = [0, 1].map((t) => S.players.filter((p) => p.team === t).length);
   return h('main', { class: 'page' },
     h('div', { class: 'invite' }, h('img', { src: `/qr/${code}.svg`, alt: 'QR-kód a csatlakozáshoz' }),
-      h('div', {}, h('div', { class: 'code' }, code), h('p', {}, 'Olvassák be a játékosok, vagy írják be a kódot itt: ', h('b', {}, location.host)))),
+      h('div', {}, h('div', { class: 'code' }, code), h('p', {}, h('b', {}, location.host)))),
     [0, 1].map((t) => h('section', { class: `team t${t}` },
       h('input', { class: 'field', id: 'tn' + t, 'aria-label': `${t + 1}. csapat neve`, value: tn(t), maxlength: 18, onchange: (e) => host('teamName', { team: t, name: e.target.value }) }),
       count[t] ? h('ul', { class: 'chips' }, S.players.filter((p) => p.team === t).map((p) => h('li', { class: 'chip' + (p.online ? '' : ' off') }, h('span', {}, p.name),
@@ -312,8 +311,8 @@ function hostLobby() {
         h('button', { type: 'button', 'aria-label': `${p.name} eltávolítása`, title: 'Eltávolítás', onclick: () => host('kick', { id: p.id }) }, '✕')))) : h('p', { style: 'margin-top:.5rem' }, 'Még nincs játékos'))),
     h('section', { class: 'modes', role: 'radiogroup', 'aria-label': 'Játékmód' }, h('h2', {}, 'Játékmód'), MODES.map(([v, name, about]) =>
       h('button', { type: 'button', role: 'radio', 'aria-checked': String(s.mode === v), onclick: () => setTo({ mode: v }) }, h('b', {}, name), h('span', {}, about)))),
-    h('details', { id: 'topics' }, h('summary', {}, 'Témák'),
-      choice(s.mode === 'app' ? 'Témák minden játszma előtt' : 'Témák minden villámkör előtt', 'topicMode', [['random', 'Sorsolás'], ['host', 'Játékmester választ'], ['off', 'Nincs téma']]),
+    s.mode === 'app' && h('details', { id: 'topics' }, h('summary', {}, 'Témák'),
+      choice('Témák a játszma előtt', 'topicMode', [['random', 'Sorsolás'], ['host', 'Játékmester választ'], ['off', 'Nincs téma']]),
       s.topicMode !== 'off' && step('Hány téma legyen', 'topicCount'),
       s.topicMode !== 'off' && topicPicker()),
     h('details', { id: 'rules' }, h('summary', {}, 'Szabályok'),
@@ -340,17 +339,17 @@ function hostView() {
   if (m.phase === 'manual') {
     title = gameLabel();
     team = m.starter;
-    note = m.starter === null ? 'Jelöld ki, melyik csapat kezd.' : `${starterText()}. Játsszátok le kártyákkal, aztán jelöld a győztest.`;
+    note = m.starter === null ? null : starterText();
     extra = counter();
     actions = [starterPick(), S.settings.answerSec > 0 && btn(`Óra indítása (${S.settings.answerSec} mp)`, () => host('timer'), 'quiet'),
       h('p', {}, 'Ki nyerte a játszmát?'), h('div', { class: 'row' }, [0, 1].map((t) => btn(`Nyert: ${tn(t)}`, () => host('manualWin', { team: t }), `big grow t${t} fill`)))];
   } else if (m.phase === 'draw') {
-    const { topicMode, topicCount, topics, winBy } = S.settings, theme = m.type === 'theme';
+    const { topicMode, topicCount, topics } = S.settings;
     title = gameLabel();
-    note = [theme ? `${starterText()}. ` : `${target()} pontig${winBy > 1 ? `, legalább ${winBy} pont előnnyel` : ''}. `, topicsText(), theme && m.offered.length > 1 && `. Az első: ${m.topic}`];
+    note = m.topic && [`Első téma: ${m.topic}`, m.offered.length > 1 && `. További témák: ${m.offered.filter((t) => t !== m.topic).join(', ')}`];
     const active = topics.filter((t) => t.on);
-    const ready = !theme || (m.starter !== null && (topicMode !== 'host' || m.offered.length || !active.length));
-    actions = [theme && starterPick(),
+    const ready = m.starter !== null && (topicMode !== 'host' || m.offered.length || !active.length);
+    actions = [starterPick(),
       topicMode === 'host' && active.length > 0 && h('div', { class: 'stack' }, h('p', {}, `Válassz témát (${m.offered.length}/${Math.min(topicCount, active.length)})`),
         h('ul', { class: 'topics' }, active.map((t) => h('li', {}, h('button', { type: 'button', 'aria-pressed': String(m.offered.includes(t.name)),
           disabled: !m.offered.includes(t.name) && m.offered.length >= topicCount, onclick: () => host('offer', { topic: t.name }) }, t.name + (m.usedTopics.includes(t.name) ? ' (volt már)' : '')))))),
@@ -365,30 +364,30 @@ function hostView() {
   } else if (m.phase === 'pick') {
     team = m.picker;
     title = `Témát választ: ${tn(m.picker)}`;
-    note = `A kérdéseket kapja: ${tn(m.turn)}. A választó csapat a telefonján is dönthet.`;
+    note = null;
     actions = m.offered.map((t) => btn(t, () => host('pick', { topic: t }), 'big'));
   } else if (m.phase === 'lightning') {
     if (b.status === 'closed') {
       title = 'Olvasd fel a kérdést';
-      note = [topicsText() && `${topicsText()}. `, 'Nyisd meg a gombokat, amikor már lehet nyomni.'];
+      note = null;
       actions = [btn('Gombok megnyitása', () => host('open'), 'big')];
     } else if (b.status === 'open' || b.status === 'judging') {
       title = b.only === null ? 'Nyomhatnak' : `Nyomhat: ${tn(b.only)}`;
-      note = 'Várjuk az első gombnyomást.';
-      actions = [btn('Senki sem tudja, új kérdés', () => host('close'), 'quiet big')];
+      note = null;
+      actions = [btn('Új kérdés', () => host('close'), 'quiet big')];
     } else if (b.status === 'answer') {
       team = b.team;
       title = `${b.player} nyomott először`;
-      note = tn(b.team) + (b.margin !== null ? `, ${b.margin} ezredmásodperc előnnyel` : '');
+      note = tn(b.team);
       extra = counter();
       actions = [judge()];
     } else if (b.status === 'tie') {
       title = 'Döntetlen';
-      note = `Csak ${b.margin} ezredmásodperc volt köztük. Olvass fel új kérdést.`;
+      note = 'Olvass fel új kérdést.';
       actions = [btn('Gombok megnyitása', () => host('open'), 'big')];
     } else {
       title = `Hibázott: ${tn(b.team)}`;
-      note = 'Megpróbálhatja a másik csapat is?';
+      note = null;
       actions = [btn(`Nyomhat: ${tn(1 - b.team)}`, () => host('open', { rebound: true }), `big t${1 - b.team} fill`), btn('Új kérdés', () => host('close'), 'quiet')];
     }
   } else {
@@ -400,7 +399,7 @@ function hostView() {
   const live = ['theme', 'pick', 'lightning'].includes(m.phase);
   const off = S.players.filter((p) => !p.online);
   return [scoreStrip(), h('main', { class: 'page' },
-    h('section', { class: 'now' + (team === null ? '' : ` t${team} fill`), 'aria-live': 'polite' }, h('h2', {}, title), h('p', {}, note), extra),
+    h('section', { class: 'now' + (team === null ? '' : ` t${team} fill`), 'aria-live': 'polite' }, h('h2', {}, title), note && h('p', {}, note), extra),
     h('div', { class: 'stack' }, actions),
     off.length > 0 && h('p', { class: 'muted' }, `Nincs kapcsolatban: ${off.map((p) => p.name).join(', ')}`),
     h('div', { class: 'dock' },
@@ -445,8 +444,8 @@ function screenView() {
   let team = null, title, note = null, extra = null;
   const topics = () => m.offered.length > 0 && h('ul', { class: 'tv-topics' }, m.offered.map((t) => h('li', { class: t === m.topic && m.phase !== 'pick' ? 'on' : '' }, t)));
   if (m.phase === 'draw') {
-    title = m.type === 'theme' ? starterText() : 'Villámkérdések';
-    note = m.type === 'theme' ? m.topic && `Az első téma: ${m.topic}` : 'Aki előbb nyom, az válaszol';
+    title = starterText();
+    note = m.topic && `Az első téma: ${m.topic}`;
     extra = topics();
   } else if (m.phase === 'manual') {
     team = m.starter; title = starterText(); note = 'Témakörös játszma a táblán'; extra = counter();
@@ -459,7 +458,7 @@ function screenView() {
     if (b.status === 'answer') { team = b.team; title = b.player; note = tn(b.team) + (b.margin !== null ? `, ${b.margin} ezredmásodperccel gyorsabb` : ''); extra = counter(); }
     else if (b.status === 'tie') { title = 'Döntetlen!'; note = 'Jön egy új kérdés'; }
     else if (b.status === 'missed') title = 'Rossz válasz';
-    else if (b.status === 'closed') { title = 'Figyelem, kérdés!'; extra = topics(); }
+    else if (b.status === 'closed') title = 'Figyelem, kérdés!';
     else title = b.only === null ? 'Nyomjátok!' : `Nyomhat: ${tn(b.only)}`;
   } else {
     team = m.winner;

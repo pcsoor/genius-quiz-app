@@ -16,7 +16,7 @@ const LIMITS = {
 // The first value of each is the default.
 const CHOICES = {
   mode: ['board', 'app', 'lightning'],      // topic games on the board / in the app / lightning games only
-  topicMode: ['random', 'host', 'off'],     // topics before a round: drawn / chosen by the game master / none
+  topicMode: ['random', 'host', 'off'],     // topics of a topic game in the app: drawn / chosen by the game master / none
   starterMode: ['host', 'random'],          // starting team: chosen by the game master / drawn, then alternating
 };
 const token = () => randomBytes(12).toString('hex');
@@ -114,7 +114,7 @@ export class Room {
     m.offered = sample(fresh, n);
     // everything has been played: fill up from the ones already used
     if (m.offered.length < n) m.offered.push(...sample(all.filter((t) => !m.offered.includes(t)), n - m.offered.length));
-    if (m.type === 'theme') m.topic = m.offered.length ? pick(m.offered) : null;
+    m.topic = m.offered.length ? pick(m.offered) : null;
   }
   setStarter(team) { this.m.starter = this.m.turn = team; }
   winGame(team) {
@@ -136,8 +136,8 @@ export class Room {
       if (this.settings.starterMode === 'host') this.setStarter(null);
       else this.setStarter(m.starter === null ? randomInt(2) : other(m.starter));
     }
-    if (m.type !== 'manual' && this.settings.topicMode === 'random') this.drawTopics();
-    m.phase = m.type === 'manual' ? 'manual' : 'draw';
+    if (m.type === 'theme' && this.settings.topicMode === 'random') this.drawTopics();
+    m.phase = m.type === 'theme' ? 'draw' : m.type;   // only topic games in the app need preparation
   }
   resetBuzz(only = null) {
     this.m.buzz = { status: 'closed', team: null, player: null, margin: null, only };
@@ -185,15 +185,15 @@ export class Room {
     } else if (cmd === 'offer' && m.phase === 'draw' && this.settings.topicMode === 'host') {
       if (m.offered.includes(d.topic)) m.offered = m.offered.filter((t) => t !== d.topic);
       else if (this.activeTopics().includes(d.topic) && m.offered.length < this.settings.topicCount) m.offered.push(d.topic);
-      if (m.type === 'theme') m.topic = m.offered[0] ?? null;
+      m.topic = m.offered[0] ?? null;
     } else if (cmd === 'starter' && ['draw', 'manual'].includes(m.phase) && m.type !== 'lightning') {
       this.setStarter(isTeam(d.team) ? d.team : randomInt(2));
     } else if (cmd === 'manualWin' && m.phase === 'manual' && isTeam(d.team)) {
       this.save();
       this.winGame(d.team);
     } else if (cmd === 'begin' && m.phase === 'draw') {
-      if (m.type === 'theme' && (m.starter === null
-        || (this.settings.topicMode === 'host' && !m.offered.length && this.activeTopics().length))) return;
+      if (m.starter === null
+        || (this.settings.topicMode === 'host' && !m.offered.length && this.activeTopics().length)) return;
       this.save();
       if (m.offered.some((t) => m.usedTopics.includes(t))) m.usedTopics = [];
       m.usedTopics.push(...m.offered);
@@ -353,8 +353,8 @@ export class Room {
     m.usedTopics = topics(s.usedTopics);
     m.winner = team(s.winner);
     m.phase = s.phase;
-    m.offered = topics(s.offered).slice(0, 5);
-    if (m.type === 'manual' && !['gameEnd', 'matchEnd'].includes(m.phase)) m.phase = 'manual';
+    if (m.type === 'theme') m.offered = topics(s.offered).slice(0, 5);
+    if (m.type !== 'theme' && !['gameEnd', 'matchEnd'].includes(m.phase)) m.phase = m.type;
     else if (['manual', 'theme', 'pick', 'lightning'].includes(m.phase) && m.type !== (m.phase === 'pick' ? 'theme' : m.phase)) m.phase = 'draw';
     if (m.type === 'theme') {
       m.turn = team(s.turn) ?? (m.phase === 'draw' ? m.starter : 0);
